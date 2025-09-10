@@ -1,0 +1,42 @@
+trigger:
+  branches:
+    include:
+      - master
+
+pool: default
+  # vmImage: 'ubuntu-latest'
+
+variables:
+  backend_rg: 'rg-domus-tf'
+  backend_storage: 'tfstatedomus06'
+  backend_container: 'tfstate'
+  backend_key: 'infra-app.terraform.tfstate'
+
+stages:
+  - stage: DeployInfrastructure
+    displayName: 'Deploy Terraform Infrastructure'
+    jobs:
+      - job: Terraform
+        displayName: 'Terraform Init, Plan & Apply'
+        steps:
+
+        - task: AzureCLI@2
+          inputs:
+            azureSubscription: 'conn-Domus'
+            scriptType: 'ps'
+            scriptLocation: 'inlineScript'
+            workingDirectory: '$(System.DefaultWorkingDirectory)'
+            inlineScript: |
+              Write-Host "Init Terraform..."
+              terraform init `
+                -backend-config="resource_group_name=$(backend_rg)" `
+                -backend-config="storage_account_name=$(backend_storage)" `
+                -backend-config="container_name=$(backend_container)" `
+                -backend-config="key=$(backend_key)"
+
+   
+                echo "Terraform Plan..."
+                terraform plan -out=tfplan
+
+                echo "Terraform Apply..."
+                terraform apply -auto-approve tfplan
